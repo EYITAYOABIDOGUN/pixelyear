@@ -439,8 +439,12 @@ export function SettingsPage() {
             <Logo size={44} />
             <div>
               <p className="text-sm font-extrabold">PixelYear</p>
-              <p className="text-xs text-muted">Version {pkg.version} · Offline-first</p>
+              <p className="text-xs text-muted">Offline-first · Private by design</p>
             </div>
+          </div>
+          <div className="mt-3 flex items-center justify-between rounded-2xl bg-raised/70 px-3 py-2.5 text-xs">
+            <span className="font-extrabold uppercase tracking-wide text-muted">App version</span>
+            <span className="font-extrabold tabular-nums">{pkg.version}</span>
           </div>
           <p className="mt-3 text-xs leading-relaxed text-muted">
             No accounts, no servers, no analytics and no tracking. Your year is stored in IndexedDB on this device and never

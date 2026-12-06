@@ -1,8 +1,9 @@
-import { lazy, useEffect, useState } from 'react';
+import { lazy, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { Splash } from './components/layout/Splash';
+import { UpdateBanner } from './components/layout/UpdateBanner';
 import { UndoProvider } from './hooks/useUndo';
 import { LOCK_EVENT, isUnlocked } from './hooks/useLock';
 import { useActiveLogs } from './hooks/useLogs';
@@ -49,40 +50,45 @@ export default function App() {
     return () => window.removeEventListener(LOCK_EVENT, onLock);
   }, []);
 
-  if (!settings) return <Splash />;
+  let content: ReactNode;
 
-  if (!settings.onboarded && location.pathname !== '/onboarding') {
-    return <Navigate to="/onboarding" replace />;
-  }
-
-  if (settings.onboarded && location.pathname === '/onboarding') {
-    return <Navigate to="/" replace />;
-  }
-
-  if (settings.onboarded && locked && settings.pinHash) {
-    return <LockPage settings={settings} onUnlock={() => setLocked(false)} />;
+  if (!settings) {
+    content = <Splash />;
+  } else if (!settings.onboarded && location.pathname !== '/onboarding') {
+    content = <Navigate to="/onboarding" replace />;
+  } else if (settings.onboarded && location.pathname === '/onboarding') {
+    content = <Navigate to="/" replace />;
+  } else if (settings.onboarded && locked && settings.pinHash) {
+    content = <LockPage settings={settings} onUnlock={() => setLocked(false)} />;
+  } else {
+    content = (
+      <ErrorBoundary>
+        <UndoProvider>
+          <Routes>
+            <Route path="/onboarding" element={<OnboardingPage />} />
+            <Route element={<AppShell />}>
+              <Route index element={<HomePage />} />
+              <Route path="logs" element={<LogsPage />} />
+              <Route path="logs/new" element={<LogEditorPage />} />
+              <Route path="logs/:logId" element={<LogDetailPage />} />
+              <Route path="logs/:logId/edit" element={<LogEditorPage />} />
+              <Route path="stats" element={<StatsPage />} />
+              <Route path="review" element={<ReviewPage />} />
+              <Route path="search" element={<SearchPage />} />
+              <Route path="backup" element={<BackupPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Route>
+          </Routes>
+        </UndoProvider>
+      </ErrorBoundary>
+    );
   }
 
   return (
-    <ErrorBoundary>
-      <UndoProvider>
-        <Routes>
-          <Route path="/onboarding" element={<OnboardingPage />} />
-          <Route element={<AppShell />}>
-            <Route index element={<HomePage />} />
-            <Route path="logs" element={<LogsPage />} />
-            <Route path="logs/new" element={<LogEditorPage />} />
-            <Route path="logs/:logId" element={<LogDetailPage />} />
-            <Route path="logs/:logId/edit" element={<LogEditorPage />} />
-            <Route path="stats" element={<StatsPage />} />
-            <Route path="review" element={<ReviewPage />} />
-            <Route path="search" element={<SearchPage />} />
-            <Route path="backup" element={<BackupPage />} />
-            <Route path="settings" element={<SettingsPage />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Route>
-        </Routes>
-      </UndoProvider>
-    </ErrorBoundary>
+    <>
+      {content}
+      <UpdateBanner />
+    </>
   );
 }

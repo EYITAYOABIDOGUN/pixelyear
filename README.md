@@ -11,6 +11,18 @@ picture — entirely on your own device.
 
 ---
 
+## Preview
+
+| Home | Insights | Logs |
+| --- | --- | --- |
+| ![Year grid on the home screen](public/screenshots/narrow-1.png) | ![Insights with streaks and the yearly trend](public/screenshots/narrow-2.png) | ![Logs list with Rate my day, Mood and Sleep hours](public/screenshots/narrow-3.png) |
+
+| Insights, wide | A year at a glance, wide |
+| --- | --- |
+| ![Insights on a wide screen](public/screenshots/wide-1.png) | ![Year grid on a wide screen](public/screenshots/wide-2.png) |
+
+---
+
 ## Features
 
 | Area | What you get |

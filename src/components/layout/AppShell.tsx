@@ -29,7 +29,7 @@ export function AppShell() {
           Offline — everything still works
         </div>
       )}
-      <main className={`mx-auto w-full max-w-3xl px-4 pb-28 sm:px-6 sm:pb-32 ${!online ? 'pt-8' : 'pt-[max(env(safe-area-inset-top),1.25rem)]'}`}>
+      <main className={`mx-auto w-full max-w-3xl px-4 pb-28 sm:px-6 sm:pb-32 ${!online ? 'pt-8' : 'pt-[max(var(--safe-top),1.25rem)]'}`}>
         <Suspense fallback={<div className="h-56 animate-pulse rounded-3xl bg-surface ring-1 ring-line/60" />}>
           <Outlet />
         </Suspense>

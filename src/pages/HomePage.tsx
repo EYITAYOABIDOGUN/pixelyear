@@ -245,7 +245,7 @@ export function HomePage() {
           type="button"
           onClick={() => openSheet(today, true)}
           aria-label={`Quick log ${activeLog.name} for today`}
-          className="fixed bottom-[calc(env(safe-area-inset-bottom)_+_5.25rem)] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-ink shadow-lift transition active:scale-95 sm:right-[max(1.5rem,calc(50%_-_24rem))]"
+          className="fixed bottom-[calc(var(--safe-bottom)_+_5.25rem)] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-ink shadow-lift transition active:scale-95 sm:right-[max(1.5rem,calc(50%_-_24rem))]"
         >
           <Icon name="plus" size={26} />
         </button>

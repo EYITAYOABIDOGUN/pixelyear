@@ -7,7 +7,7 @@ interface SnackbarProps {
 export function Snackbar({ message, onUndo, onDismiss }: SnackbarProps) {
   return (
     <div
-      className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)_+_5.5rem)] z-[60] flex justify-center px-4"
+      className="fixed inset-x-0 bottom-[calc(var(--safe-bottom)_+_5.5rem)] z-[60] flex justify-center px-4"
       role="status"
       aria-live="polite"
     >

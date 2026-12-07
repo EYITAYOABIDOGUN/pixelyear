@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { registerBackHandler } from '../../hooks/useAndroidBack';
 import { IconButton } from './Button';
 import { Icon } from './Icon';
 
@@ -51,8 +52,10 @@ export function Sheet({ title, subtitle, onClose, children }: SheetProps) {
       }
     };
 
+    const unregisterBack = registerBackHandler(onClose);
     document.addEventListener('keydown', onKeyDown);
     return () => {
+      unregisterBack();
       document.body.style.overflow = previousOverflow;
       document.removeEventListener('keydown', onKeyDown);
       window.clearTimeout(focusTimer);
@@ -83,7 +86,7 @@ export function Sheet({ title, subtitle, onClose, children }: SheetProps) {
             </IconButton>
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-[max(env(safe-area-inset-bottom),1.5rem)] pt-4 sm:pb-6">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-[max(var(--safe-bottom),1.5rem)] pt-4 sm:pb-6">{children}</div>
       </div>
     </div>,
     document.body,

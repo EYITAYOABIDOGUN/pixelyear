@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = resolve(root, 'public', 'icons');
+const assetsDir = resolve(root, 'assets');
 mkdirSync(outDir, { recursive: true });
+mkdirSync(assetsDir, { recursive: true });
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -133,3 +135,7 @@ for (const [name, size, maskable] of targets) {
   writeFileSync(resolve(outDir, name), renderIcon(size, maskable));
   console.log(`wrote public/icons/${name}`);
 }
+
+// Native launcher source. @capacitor/assets needs at least 1024×1024.
+writeFileSync(resolve(assetsDir, 'logo.png'), renderIcon(1024, false));
+console.log('wrote assets/logo.png');

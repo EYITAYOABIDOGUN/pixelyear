@@ -9,7 +9,9 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      injectRegister: 'auto',
+      // The web app registers the worker from UpdateBanner. The native WebView
+      // must never register one, so automatic injection stays off.
+      injectRegister: false,
       includeAssets: ['favicon.svg', 'icons/*.png'],
       manifest: {
         id: '/?source=pwa',

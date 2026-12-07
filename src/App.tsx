@@ -4,6 +4,7 @@ import { AppShell } from './components/layout/AppShell';
 import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { Splash } from './components/layout/Splash';
 import { UpdateBanner } from './components/layout/UpdateBanner';
+import { useAndroidBack } from './hooks/useAndroidBack';
 import { UndoProvider } from './hooks/useUndo';
 import { LOCK_EVENT, isUnlocked } from './hooks/useLock';
 import { useActiveLogs } from './hooks/useLogs';
@@ -33,6 +34,7 @@ export default function App() {
 
   useTheme(settings);
   useReminder(settings, logs);
+  useAndroidBack();
 
   useEffect(() => {
     // Ask the browser to keep our IndexedDB data out of casual eviction.

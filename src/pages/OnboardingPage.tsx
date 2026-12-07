@@ -4,6 +4,7 @@ import { Button } from '../components/ui/Button';
 import { Icon } from '../components/ui/Icon';
 import { Logo } from '../components/ui/Logo';
 import { completeOnboarding } from '../db/seed';
+import { isNativeApp } from '../native/notifications';
 import { cn } from '../utils/cn';
 
 function YearArt() {
@@ -84,6 +85,7 @@ export function OnboardingPage() {
   const [step, setStep] = useState(0);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const native = isNativeApp();
   const isLast = step === SLIDES.length - 1;
 
   async function finish() {
@@ -100,9 +102,13 @@ export function OnboardingPage() {
   }
 
   const slide = SLIDES[step];
+  const body =
+    native && isLast
+      ? 'No account, no cloud, no tracking. Your year is stored offline in this app — and nowhere else.'
+      : slide.body;
 
   return (
-    <div className="flex min-h-dvh flex-col px-5 pb-[max(env(safe-area-inset-bottom),1.5rem)] pt-[max(env(safe-area-inset-top),1.5rem)]">
+    <div className="flex min-h-dvh flex-col px-5 pb-[max(var(--safe-bottom),1.5rem)] pt-[max(var(--safe-top),1.5rem)]">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -122,7 +128,7 @@ export function OnboardingPage() {
         <div className="flex flex-1 flex-col items-center justify-center py-8 text-center">
           <div className="mb-9 w-full max-w-xs">{slide.art}</div>
           <h1 className="text-3xl font-extrabold leading-tight tracking-tight">{slide.title}</h1>
-          <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">{slide.body}</p>
+          <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">{body}</p>
         </div>
 
         <div className="space-y-4">
@@ -150,7 +156,9 @@ export function OnboardingPage() {
             {working ? 'Setting up…' : isLast ? 'Start my year' : 'Next'}
           </Button>
           <p className="text-center text-[11px] leading-relaxed text-muted">
-            No account. No cloud. Everything stays in this browser.
+            {native
+              ? 'No account. No cloud. Everything stays in this app.'
+              : 'No account. No cloud. Everything stays in this browser.'}
           </p>
         </div>
       </div>

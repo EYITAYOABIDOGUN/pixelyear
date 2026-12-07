@@ -18,9 +18,12 @@ import { useActiveLogs } from '../hooks/useLogs';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { markUnlocked, requestLock } from '../hooks/useLock';
 import {
+  getNotificationPermission,
+  isNativeApp,
   requestNotificationPermission,
   showTestReminder,
 } from '../hooks/useReminder';
+import { syncNativeReminder } from '../native/notifications';
 import { useSettings } from '../hooks/useSettings';
 import type { Settings, ThemeMode } from '../types/models';
 import {
@@ -47,10 +50,9 @@ export function SettingsPage() {
   const entryCount = useLiveQuery(() => db.entries.count(), []);
   const logCount = useLiveQuery(() => db.logs.count(), []);
   const install = useInstallPrompt();
+  const native = isNativeApp();
   const [storageUsage, setStorageUsage] = useState<string | null>(null);
-  const [permission, setPermission] = useState<NotificationPermission>(() =>
-    typeof Notification === 'undefined' ? 'denied' : Notification.permission,
-  );
+  const [permission, setPermission] = useState<NotificationPermission>('default');
   const [bioAvailable, setBioAvailable] = useState(false);
   const [pinMode, setPinMode] = useState<'set' | 'change' | null>(null);
   const [confirmRemovePin, setConfirmRemovePin] = useState(false);
@@ -72,6 +74,16 @@ export function SettingsPage() {
     void platformAuthenticatorAvailable().then(setBioAvailable);
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    void getNotificationPermission().then((value) => {
+      if (active) setPermission(value);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const theme = settings?.theme ?? 'system';
   const accent = settings?.accent ?? '#6E63EF';
   const weekStartsOn = settings?.weekStartsOn ?? 1;
@@ -83,6 +95,7 @@ export function SettingsPage() {
     setNotice(null);
     if (!next) {
       await updateSettings({ remindersEnabled: false });
+      if (native) await syncNativeReminder(false, reminderTime, logs?.length ?? 0);
       return;
     }
     const result = await requestNotificationPermission();
@@ -90,12 +103,29 @@ export function SettingsPage() {
     if (result !== 'granted') {
       setError(
         result === 'denied'
-          ? 'Notifications are blocked for this site. Allow them in your browser settings, then try again.'
+          ? native
+            ? 'Notifications are blocked for PixelYear. Allow them in Android Settings, then try again.'
+            : 'Notifications are blocked for this site. Allow them in your browser settings, then try again.'
           : 'Notification permission was not granted.',
       );
       return;
     }
     await updateSettings({ remindersEnabled: true });
+
+    if (native) {
+      const status = await syncNativeReminder(true, reminderTime, logs?.length ?? 0);
+      if (!status.scheduled) {
+        setError(status.warning ?? 'Could not schedule the reminder.');
+        return;
+      }
+      setNotice(
+        status.exact
+          ? 'Daily reminder scheduled. It fires even when PixelYear is closed.'
+          : 'Daily reminder scheduled. Android may delay it slightly because exact alarms are off.',
+      );
+      return;
+    }
+
     setNotice('Daily reminder switched on. It fires while PixelYear is open.');
   }
 
@@ -106,8 +136,14 @@ export function SettingsPage() {
       setError('Allow notifications first.');
       return;
     }
-    const shown = await showTestReminder();
-    setNotice(shown ? 'Test notification sent.' : 'The browser did not show the notification.');
+    const shown = await showTestReminder(logs?.length ?? 0);
+    setNotice(
+      shown
+        ? 'Test notification sent.'
+        : native
+          ? 'Android did not show the notification. Check notification permissions.'
+          : 'The browser did not show the notification.',
+    );
   }
 
   async function enableBiometrics() {
@@ -266,7 +302,15 @@ export function SettingsPage() {
             checked={remindersEnabled}
             onChange={(value) => void toggleReminders(value)}
             label="Remind me to log"
-            description={permission === 'granted' ? 'Notification permission is allowed.' : 'The browser will ask for notification permission.'}
+            description={
+              permission === 'granted'
+                ? native
+                  ? 'Android notification permission is allowed.'
+                  : 'Notification permission is allowed.'
+                : native
+                  ? 'Android will ask for notification permission.'
+                  : 'The browser will ask for notification permission.'
+            }
           />
 
           <div className="mt-3 flex items-end gap-2">
@@ -289,8 +333,9 @@ export function SettingsPage() {
               <Icon name="info" size={14} />
             </span>
             <p>
-              Because PixelYear has no server, the reminder can only fire while the app or installed PWA is open. Android may
-              delay it, and iOS PWAs are more restrictive. It is a nudge when you visit, not a guaranteed alarm.
+              {native
+                ? 'Scheduled with Android’s local notification service, so it fires even when PixelYear is closed. Android may delay it if exact alarms are off or battery saver is aggressive.'
+                : 'Because PixelYear has no server, the reminder can only fire while the app or installed PWA is open. Android may delay it, and iOS PWAs are more restrictive. It is a nudge when you visit, not a guaranteed alarm.'}
             </p>
           </div>
         </Card>
@@ -366,31 +411,36 @@ export function SettingsPage() {
           </div>
         </Card>
 
-        <Card title="Install as an app" description="PixelYear works offline once installed.">
-          {install.installed ? (
-            <div className="flex items-center gap-2 rounded-2xl bg-good/10 px-3 py-2.5 text-xs font-semibold text-good">
-              <Icon name="smartphone" size={15} />
-              Installed. It will open from your home screen, even offline.
-            </div>
-          ) : install.canInstall ? (
-            <Button fullWidth onClick={() => void install.install()}>
-              <Icon name="download" size={16} />
-              Install PixelYear
-            </Button>
-          ) : install.isIOS ? (
-            <p className="rounded-2xl bg-raised/70 px-3 py-2.5 text-xs leading-relaxed text-muted">
-              On iPhone/iPad: open the Share menu in Safari, then choose <strong>Add to Home Screen</strong>. Offline caching
-              starts after the first successful load.
-            </p>
-          ) : (
-            <p className="rounded-2xl bg-raised/70 px-3 py-2.5 text-xs leading-relaxed text-muted">
-              If the install button has not appeared, open your browser menu and choose <strong>Install app</strong> or
-              <strong> Add to Home screen</strong>. The option appears after the app has loaded once over HTTPS (or localhost).
-            </p>
-          )}
-        </Card>
+        {!native && (
+          <Card title="Install as an app" description="PixelYear works offline once installed.">
+            {install.installed ? (
+              <div className="flex items-center gap-2 rounded-2xl bg-good/10 px-3 py-2.5 text-xs font-semibold text-good">
+                <Icon name="smartphone" size={15} />
+                Installed. It will open from your home screen, even offline.
+              </div>
+            ) : install.canInstall ? (
+              <Button fullWidth onClick={() => void install.install()}>
+                <Icon name="download" size={16} />
+                Install PixelYear
+              </Button>
+            ) : install.isIOS ? (
+              <p className="rounded-2xl bg-raised/70 px-3 py-2.5 text-xs leading-relaxed text-muted">
+                On iPhone/iPad: open the Share menu in Safari, then choose <strong>Add to Home Screen</strong>. Offline caching
+                starts after the first successful load.
+              </p>
+            ) : (
+              <p className="rounded-2xl bg-raised/70 px-3 py-2.5 text-xs leading-relaxed text-muted">
+                If the install button has not appeared, open your browser menu and choose <strong>Install app</strong> or
+                <strong> Add to Home screen</strong>. The option appears after the app has loaded once over HTTPS (or localhost).
+              </p>
+            )}
+          </Card>
+        )}
 
-        <Card title="Your data" description="Everything lives in this browser, on this device.">
+        <Card
+          title="Your data"
+          description={native ? 'Everything lives in this app, on this device.' : 'Everything lives in this browser, on this device.'}
+        >
           <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div className="rounded-2xl bg-raised/70 px-3 py-2.5">
               <dt className="text-[10px] font-extrabold uppercase tracking-wide text-muted">Logs</dt>
@@ -415,8 +465,9 @@ export function SettingsPage() {
               <Icon name="warning" size={14} />
             </span>
             <p>
-              Clearing this site&apos;s data in your browser will erase your year. Export a JSON backup now and again after
-              big logging sessions. It is the only copy that can survive a browser reset or a new phone.
+              {native
+                ? 'Uninstalling PixelYear or clearing its app storage will erase your year. Export a JSON backup now and again after big logging sessions. It is the only copy that can survive a new phone.'
+                : 'Clearing this site’s data in your browser will erase your year. Export a JSON backup now and again after big logging sessions. It is the only copy that can survive a browser reset or a new phone.'}
             </p>
           </div>
 
@@ -451,8 +502,9 @@ export function SettingsPage() {
             leaves it unless you export it. Made for one person: you.
           </p>
           <p className="mt-2 text-[11px] leading-relaxed text-muted">
-            Reminders and biometrics are best-effort browser features. All core logging, charts, search and exports work fully
-            offline.
+            {native
+              ? 'Reminders run through Android and may be delayed by battery settings. Biometrics depend on this device’s WebView support. All core logging, charts, search and exports work fully offline.'
+              : 'Reminders and biometrics are best-effort browser features. All core logging, charts, search and exports work fully offline.'}
           </p>
         </Card>
       </div>

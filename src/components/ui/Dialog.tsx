@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { registerBackHandler } from '../../hooks/useAndroidBack';
 import { cn } from '../../utils/cn';
 import { Button } from './Button';
 import { Icon } from './Icon';
@@ -24,8 +25,10 @@ export function Dialog({ title, description, children, onClose }: DialogProps) {
         onClose();
       }
     };
+    const unregisterBack = registerBackHandler(onClose);
     document.addEventListener('keydown', onKeyDown);
     return () => {
+      unregisterBack();
       document.removeEventListener('keydown', onKeyDown);
       window.clearTimeout(timer);
       restoreRef.current?.focus?.();

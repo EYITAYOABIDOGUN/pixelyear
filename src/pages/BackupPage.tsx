@@ -9,12 +9,13 @@ import { db } from '../db/db';
 import { clearAllData, exportBackup, importBackup } from '../db/backup.repo';
 import { useActiveLogs } from '../hooks/useLogs';
 import { useSettings } from '../hooks/useSettings';
+import { isNativeApp } from '../native/notifications';
 import type { BackupFile, ImportSummary } from '../types/backup';
 import { BACKUP_VERSION } from '../types/backup';
 import { backupFileName, parseBackup } from '../utils/backup';
 import { csvFileName, entriesToCsv } from '../utils/csv';
 import { formatMediumDate } from '../utils/dates';
-import { canvasToPng, downloadBlob, renderYearGrid } from '../utils/exportImage';
+import { canvasToPng, renderYearGrid, saveBlob } from '../utils/exportImage';
 import { formatBytes } from '../utils/format';
 import type { Entry } from '../types/models';
 
@@ -32,6 +33,7 @@ function readLastBackup(): string | null {
 export function BackupPage() {
   const settings = useSettings();
   const logs = useActiveLogs();
+  const native = isNativeApp();
   const fileInput = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<BackupFile | null>(null);
   const [pendingName, setPendingName] = useState('');
@@ -79,7 +81,7 @@ export function BackupPage() {
     try {
       const backup = await exportBackup();
       const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' });
-      downloadBlob(blob, backupFileName());
+      await saveBlob(blob, backupFileName());
       const stamp = new Date().toISOString();
       setLastBackup(stamp);
       try {
@@ -165,7 +167,7 @@ export function BackupPage() {
         return;
       }
       const blob = new Blob([entriesToCsv(csvLog, entries)], { type: 'text/csv;charset=utf-8' });
-      downloadBlob(blob, csvFileName(csvLog, csvYear));
+      await saveBlob(blob, csvFileName(csvLog, csvYear));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not create the CSV.');
     } finally {
@@ -189,7 +191,7 @@ export function BackupPage() {
       const map = new Map(entries.map((entry) => [entry.date, entry]));
       const canvas = renderYearGrid({ log: pngLog, year: pngYear, entries: map, accent: settings?.accent ?? '#6E63EF' });
       const blob = await canvasToPng(canvas);
-      downloadBlob(blob, `pixelyear-${pngLog.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${pngYear}.png`);
+      await saveBlob(blob, `pixelyear-${pngLog.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${pngYear}.png`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not create the PNG.');
     } finally {
@@ -208,8 +210,9 @@ export function BackupPage() {
         <div>
           <p className="text-sm font-extrabold text-warn">Back up regularly</p>
           <p className="mt-0.5 text-xs leading-relaxed text-ink/80">
-            Everything lives in this browser on this device. Clearing site data, resetting the browser or losing the phone
-            deletes it permanently. A JSON backup is your only copy that can move.
+            {native
+              ? 'Everything lives in this app on this device. Uninstalling PixelYear, clearing its storage or losing the phone deletes it permanently. A JSON backup is your only copy that can move.'
+              : 'Everything lives in this browser on this device. Clearing site data, resetting the browser or losing the phone deletes it permanently. A JSON backup is your only copy that can move.'}
           </p>
         </div>
       </div>
@@ -338,7 +341,7 @@ export function BackupPage() {
               </div>
               <Button className="mt-3" fullWidth onClick={() => void exportCsv()} disabled={busy !== null || !csvLog}>
                 <Icon name="download" size={16} />
-                {busy === 'csv' ? 'Writing CSV…' : 'Download CSV'}
+                {busy === 'csv' ? 'Writing CSV…' : native ? 'Export CSV' : 'Download CSV'}
               </Button>
               <p className="mt-2 text-[11px] leading-relaxed text-muted">
                 Includes date, value, label, note, tags and photo count. Opens cleanly in Excel, Numbers and Google Sheets.
@@ -380,7 +383,7 @@ export function BackupPage() {
               </div>
               <Button className="mt-3" fullWidth onClick={() => void exportPng()} disabled={busy !== null || !pngLog}>
                 <Icon name="image" size={16} />
-                {busy === 'png' ? 'Drawing…' : 'Download year PNG'}
+                {busy === 'png' ? 'Drawing…' : native ? 'Export year PNG' : 'Download year PNG'}
               </Button>
               <p className="mt-2 text-[11px] leading-relaxed text-muted">
                 {pngEntries ? `${pngEntries.size} pixels in ${pngYear}.` : 'Loading pixels…'} Rendered locally at high resolution.

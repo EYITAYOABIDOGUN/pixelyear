@@ -12,17 +12,19 @@ import { Icon } from '../components/ui/Icon';
 import { Logo } from '../components/ui/Logo';
 import { db } from '../db/db';
 import { useActiveLogs } from '../hooks/useLogs';
+import { isNativeApp } from '../native/notifications';
 import { useSettings } from '../hooks/useSettings';
 import type { Entry } from '../types/models';
 import { logColor } from '../utils/entryColor';
 import { addMonthsToKey, parseKey } from '../utils/dates';
-import { canvasToPng, downloadBlob, renderReviewCard } from '../utils/exportImage';
+import { canvasToPng, renderReviewCard, saveBlob } from '../utils/exportImage';
 import { analyzeLog, formatNumber, MONTH_LABELS } from '../utils/stats';
 
 export function ReviewPage() {
   const [params] = useSearchParams();
   const settings = useSettings();
   const logs = useActiveLogs();
+  const native = isNativeApp();
   const [year, setYear] = useState(() => Number(params.get('year')) || new Date().getFullYear());
   const [primaryId, setPrimaryId] = useState('');
   const [working, setWorking] = useState(false);
@@ -109,7 +111,7 @@ export function ReviewPage() {
     try {
       const blob = await makeImage();
       if (!blob) throw new Error('Choose a log with entries first.');
-      downloadBlob(blob, `pixelyear-${year}-review.png`);
+      await saveBlob(blob, `pixelyear-${year}-review.png`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not create the image.');
     } finally {
@@ -129,7 +131,7 @@ export function ReviewPage() {
         await navigator.share({ files: [file], title: `My ${year} in pixels` });
         setShared(true);
       } else {
-        downloadBlob(blob, `pixelyear-${year}-review.png`);
+        await saveBlob(blob, `pixelyear-${year}-review.png`);
         setShared(true);
       }
     } catch (cause) {
@@ -293,9 +295,9 @@ export function ReviewPage() {
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button fullWidth size="lg" onClick={() => void download()} disabled={working}>
               <Icon name="download" size={17} />
-              {working ? 'Preparing…' : 'Download PNG'}
+              {working ? 'Preparing…' : native ? 'Save PNG' : 'Download PNG'}
             </Button>
-            {'share' in navigator && (
+            {!native && 'share' in navigator && (
               <Button fullWidth size="lg" variant="secondary" onClick={() => void share()} disabled={working}>
                 <Icon name="share" size={17} />
                 Share image

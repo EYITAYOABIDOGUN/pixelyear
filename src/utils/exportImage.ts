@@ -1,4 +1,6 @@
+import { Capacitor } from '@capacitor/core';
 import type { Entry, Log } from '../types/models';
+import { blobToBase64 } from './backup';
 import { dayKey, daysInMonth, monthShort, todayKey } from './dates';
 import { isHexColor, readableInk } from './palette';
 
@@ -98,6 +100,38 @@ export function downloadBlob(blob: Blob, filename: string): void {
   anchor.click();
   anchor.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/**
+ * Browser downloads are unreliable in an Android WebView. On native, write the
+ * file into the app cache and hand it to the Android share sheet instead, which
+ * lets the user save it to Files, Drive, email, and so on.
+ */
+export async function saveBlob(blob: Blob, filename: string): Promise<void> {
+  if (!Capacitor.isNativePlatform()) {
+    downloadBlob(blob, filename);
+    return;
+  }
+
+  const [{ Filesystem, Directory }, { Share }] = await Promise.all([
+    import('@capacitor/filesystem'),
+    import('@capacitor/share'),
+  ]);
+  const data = await blobToBase64(blob);
+  const { uri } = await Filesystem.writeFile({
+    path: filename,
+    data,
+    directory: Directory.Cache,
+  });
+
+  try {
+    await Share.share({ title: filename, url: uri, dialogTitle: 'Save or share' });
+  } catch (cause) {
+    // Dismissing the share sheet is not an export failure; the file is already
+    // in the cache and can be exported again.
+    if (cause instanceof Error && /cancel/i.test(cause.message)) return;
+    throw cause;
+  }
 }
 
 export function canvasToPng(canvas: HTMLCanvasElement): Promise<Blob> {

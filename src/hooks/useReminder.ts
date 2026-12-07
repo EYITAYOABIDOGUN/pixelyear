@@ -1,4 +1,11 @@
 import { useEffect } from 'react';
+import {
+  getNotificationPermission,
+  isNativeApp,
+  requestNotificationPermission as requestNativePermission,
+  showNativeTestReminder,
+  syncNativeReminder,
+} from '../native/notifications';
 import type { Log, Settings } from '../types/models';
 import { todayKey } from '../utils/dates';
 
@@ -10,9 +17,9 @@ function minutesOf(time: string): number {
 }
 
 /**
- * Reminders are checked only while PixelYear is open. A browser PWA has no
- * always-on scheduler without a push server, so this is a gentle nudge when you
- * visit, not an alarm clock. The UI says this plainly.
+ * On Android the reminder is a real local notification scheduled with the OS,
+ * so it can fire while the app is closed. On the web there is no always-on
+ * scheduler without a push server, so the original in-app check remains.
  */
 export function useReminder(settings: Settings | undefined, logs: Log[] | undefined): void {
   const enabled = settings?.remindersEnabled ?? false;
@@ -20,6 +27,11 @@ export function useReminder(settings: Settings | undefined, logs: Log[] | undefi
   const activeCount = logs?.length ?? 0;
 
   useEffect(() => {
+    if (isNativeApp()) {
+      void syncNativeReminder(enabled, reminderTime, activeCount);
+      return;
+    }
+
     if (!enabled || activeCount === 0) return;
 
     let cancelled = false;
@@ -67,12 +79,18 @@ export function useReminder(settings: Settings | undefined, logs: Log[] | undefi
 }
 
 export async function requestNotificationPermission(): Promise<NotificationPermission> {
+  if (isNativeApp()) return requestNativePermission();
   if (typeof Notification === 'undefined') return 'denied';
   if (Notification.permission === 'granted' || Notification.permission === 'denied') return Notification.permission;
   return Notification.requestPermission();
 }
 
-export async function showTestReminder(): Promise<boolean> {
+export async function showTestReminder(activeCount = 0): Promise<boolean> {
+  if (isNativeApp()) {
+    if ((await requestNativePermission()) !== 'granted') return false;
+    return showNativeTestReminder(activeCount);
+  }
+
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
   try {
     const registration = await navigator.serviceWorker?.getRegistration();
@@ -90,3 +108,5 @@ export async function showTestReminder(): Promise<boolean> {
     return false;
   }
 }
+
+export { getNotificationPermission, isNativeApp };

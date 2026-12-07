@@ -1,7 +1,15 @@
+import { Capacitor } from '@capacitor/core';
 import { usePwaUpdate } from '../../hooks/usePwaUpdate';
 import { Icon } from '../ui/Icon';
 
 export function UpdateBanner() {
+  // A native WebView must not register the PWA service worker. Splitting the
+  // component keeps useRegisterSW from ever mounting inside Capacitor.
+  if (Capacitor.isNativePlatform()) return null;
+  return <WebUpdateBanner />;
+}
+
+function WebUpdateBanner() {
   const { needRefresh, refresh, dismiss } = usePwaUpdate();
 
   if (!needRefresh) return null;
@@ -10,7 +18,7 @@ export function UpdateBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-x-0 top-0 z-[70] flex justify-center px-3 pt-[max(env(safe-area-inset-top),0.5rem)]"
+      className="fixed inset-x-0 top-0 z-[70] flex justify-center px-3 pt-[max(var(--safe-top),0.5rem)]"
     >
       <div className="flex w-full max-w-md animate-snack-in items-center gap-2 rounded-2xl bg-[#20212C] px-3 py-2 text-white shadow-lift">
         <button
